@@ -1,0 +1,101 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.subtitle {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  max-width: 40rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.gooDefs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* Sized the same way across every tab so the demo area stays consistent
+   as the viewport resizes (mobile/tablet/desktop). The lamp glass sits
+   centered inside this shared box. */
+.stage {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: clamp(240px, 46vw, 420px);
+  max-height: 460px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #0a0a0a;
+}
+
+.glass {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: 92%;
+  aspect-ratio: 3 / 5;
+  max-width: 70%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 100%, #1c1c1e 0%, #0a0a0a 70%);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+}
+
+.heatBase {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26%;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(255, 255, 255, 0.16) 32%,
+    rgba(255, 255, 255, 0.07) 58%,
+    rgba(255, 255, 255, 0.02) 80%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity 0.1s linear;
+}
+
+.field {
+  position: absolute;
+  inset: 0;
+  filter: url(#lava-goo);
+}
+
+.blob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.glassHighlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0) 18%
+  );
+  pointer-events: none;
+}

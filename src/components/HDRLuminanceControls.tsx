@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import SoundControl from "./SoundControl";
 import styles from "./HDRLuminanceControls.module.css";
+import { clamp01, grayFill, hdrBoxShadow } from "@/lib/hdrGlow";
+import { useUISFXPlayer } from "@/lib/useUISFXPlayer";
 
 type FieldKey =
   | "p3r"
@@ -38,8 +41,8 @@ const initialValues: Record<FieldKey, number> = {
   glowInner: 4,
   glowMid: 12,
   glowOuter: 24,
-  dotSize: 8,
-  containerSize: 64,
+  dotSize: 14,
+  containerSize: 96,
   containerRadius: 12,
 };
 
@@ -66,8 +69,8 @@ const groups: FieldGroup[] = [
     fullWidth: true,
     fields: [
       { key: "dotSize", label: "Dot size", min: 2, max: 32, step: 1, unit: "px" },
-      { key: "containerSize", label: "Box size", min: 32, max: 200, step: 2, unit: "px" },
-      { key: "containerRadius", label: "Radius", min: 0, max: 50, step: 1, unit: "px" },
+      { key: "containerSize", label: "Spacing", min: 32, max: 200, step: 2, unit: "px" },
+      { key: "containerRadius", label: "Stage radius", min: 0, max: 50, step: 1, unit: "px" },
     ],
   },
 ];
@@ -87,8 +90,7 @@ function buildCss(v: Record<FieldKey, number>) {
   const midSpread = (v.glowMid * 0.33).toFixed(1);
   const outerSpread = (v.glowOuter * 0.33).toFixed(1);
 
-  return `.container { width: ${v.containerSize}px; height: ${v.containerSize}px; background: #000; border-radius: ${v.containerRadius}px; }
-.dot { width: ${v.dotSize}px; height: ${v.dotSize}px; border-radius: 50%; background: #fff; }
+  return `.dot { width: ${v.dotSize}px; height: ${v.dotSize}px; border-radius: 50%; background: #fff; }
 @media (dynamic-range: high) {
   .dot {
     background: color(display-p3 ${r} ${g} ${b});
@@ -100,13 +102,171 @@ function buildCss(v: Record<FieldKey, number>) {
 }`;
 }
 
+// Pyramid layout: rows of 1, 2, 3, 4 nodes (top to bottom), each node
+// positioned in spacing-units relative to the pyramid's own center.
+const PYRAMID_ROWS = [1, 2, 3, 4];
+const PYRAMID = PYRAMID_ROWS.flatMap((count, row) =>
+  Array.from({ length: count }, (_, i) => ({
+    ux: i - (count - 1) / 2,
+    uy: row,
+  })),
+);
+const ROW_HEIGHT_RATIO = 0.88;
+
+const INFLUENCE_RADIUS = 150;
+const EASE = 0.08;
+const BASELINE_BRIGHTNESS = 0.16;
+const ACTIVATE_T = 0.55;
+const DEACTIVATE_T = 0.4;
+
 export default function HDRLuminanceControls() {
   const [values, setValues] = useState(initialValues);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
 
+  const stageRef = useRef<HTMLDivElement>(null);
+  const nodeElRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const nodesRef = useRef(
+    PYRAMID.map((p) => ({
+      ...p,
+      brightness: BASELINE_BRIGHTNESS,
+      active: false,
+    })),
+  );
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  const stageSizeRef = useRef({ width: 0, height: 0 });
+  const valuesRef = useRef(values);
+  const reducedMotionRef = useRef(false);
+  const hdrSupportedRef = useRef(false);
+
+  const { playerRef, pack, setPack, enabled, setEnabled } = useUISFXPlayer();
+
   const generatedCss = useMemo(() => buildCss(values), [values]);
+
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reducedMotionRef.current = motionQuery.matches;
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      reducedMotionRef.current = event.matches;
+    };
+    motionQuery.addEventListener("change", handleMotionChange);
+
+    hdrSupportedRef.current = window.matchMedia(
+      "(dynamic-range: high)",
+    ).matches;
+
+    function resize() {
+      const rect = stage!.getBoundingClientRect();
+      stageSizeRef.current = { width: rect.width, height: rect.height };
+    }
+    resize();
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
+
+    function handlePointerMove(event: PointerEvent) {
+      const rect = stage!.getBoundingClientRect();
+      pointerRef.current = {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      };
+    }
+    function handlePointerLeave() {
+      pointerRef.current = null;
+    }
+    stage.addEventListener("pointermove", handlePointerMove);
+    stage.addEventListener("pointerleave", handlePointerLeave);
+
+    // Audio must be unlocked from within a trusted user gesture.
+    function handlePointerDown() {
+      void playerRef.current?.unlock();
+    }
+    stage.addEventListener("pointerdown", handlePointerDown, { once: true });
+
+    let frameId: number;
+
+    function draw() {
+      const { width, height } = stageSizeRef.current;
+      const v = valuesRef.current;
+      const pointer = reducedMotionRef.current ? null : pointerRef.current;
+      const spacing = v.containerSize;
+      const rowHeight = spacing * ROW_HEIGHT_RATIO;
+      const totalHeight = (PYRAMID_ROWS.length - 1) * rowHeight;
+      const originX = width / 2;
+      const originY = height / 2 - totalHeight / 2;
+
+      nodesRef.current.forEach((node, index) => {
+        const cx = originX + node.ux * spacing;
+        const cy = originY + node.uy * rowHeight;
+
+        let target = BASELINE_BRIGHTNESS;
+        if (pointer) {
+          const dx = cx - pointer.x;
+          const dy = cy - pointer.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < INFLUENCE_RADIUS) {
+            target =
+              BASELINE_BRIGHTNESS +
+              (1 - BASELINE_BRIGHTNESS) * (1 - dist / INFLUENCE_RADIUS);
+          }
+        }
+        node.brightness += (target - node.brightness) * EASE;
+        const t = clamp01(
+          (node.brightness - BASELINE_BRIGHTNESS) / (1 - BASELINE_BRIGHTNESS),
+        );
+
+        if (!node.active && t > ACTIVATE_T) {
+          node.active = true;
+          playerRef.current?.play("hover");
+        } else if (node.active && t < DEACTIVATE_T) {
+          node.active = false;
+        }
+
+        const el = nodeElRefs.current[index];
+        if (!el) return;
+
+        el.style.left = `${cx}px`;
+        el.style.top = `${cy}px`;
+        el.style.width = `${v.dotSize}px`;
+        el.style.height = `${v.dotSize}px`;
+        el.style.background = grayFill(t);
+
+        if (hdrSupportedRef.current && t > 0.02) {
+          el.style.boxShadow = hdrBoxShadow(
+            t,
+            v.glowOpacity,
+            v.glowInner,
+            v.glowMid,
+            v.glowOuter,
+            { r: v.p3r, g: v.p3g, b: v.p3b },
+          );
+        } else {
+          el.style.boxShadow = "none";
+        }
+      });
+
+      frameId = requestAnimationFrame(draw);
+    }
+
+    frameId = requestAnimationFrame(draw);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      resizeObserver.disconnect();
+      stage.removeEventListener("pointermove", handlePointerMove);
+      stage.removeEventListener("pointerleave", handlePointerLeave);
+      stage.removeEventListener("pointerdown", handlePointerDown);
+      motionQuery.removeEventListener("change", handleMotionChange);
+    };
+  }, [playerRef]);
 
   function setField(key: FieldKey, raw: string) {
     setValues((prev) => ({ ...prev, [key]: parseFloat(raw) }));
@@ -123,34 +283,39 @@ export default function HDRLuminanceControls() {
     }
   }
 
-  const stageStyle: CSSProperties = {
-    "--container-size": `${values.containerSize}px`,
-    "--container-radius": `${values.containerRadius}px`,
-    "--dot-size": `${values.dotSize}px`,
-    "--p3-r": values.p3r.toFixed(3),
-    "--p3-g": values.p3g.toFixed(3),
-    "--p3-b": values.p3b.toFixed(3),
-    "--glow-opacity": values.glowOpacity.toFixed(3),
-    "--glow-inner": `${values.glowInner}px`,
-    "--glow-inner-spread": `${(values.glowInner * 0.25).toFixed(1)}px`,
-    "--glow-mid": `${values.glowMid}px`,
-    "--glow-mid-spread": `${(values.glowMid * 0.33).toFixed(1)}px`,
-    "--glow-outer": `${values.glowOuter}px`,
-    "--glow-outer-spread": `${(values.glowOuter * 0.33).toFixed(1)}px`,
-  } as CSSProperties;
-
   return (
     <div className={styles.panel}>
       <h2 className={styles.title}>HDR Luminance Controls</h2>
       <p className={styles.subtitle}>
-        Tune Display P3 channel values and glow spread for HDR-capable
-        screens, then copy the generated CSS.
+        Move the pointer across the grid — nearby nodes catch Display P3
+        luminance and glow on HDR-capable screens. Tune the channels and
+        spread below, then copy the generated CSS.
       </p>
 
-      <div className={styles.stage} style={stageStyle}>
-        <div className={styles.container}>
-          <div className={`${styles.dot} ${styles.hdrActive}`} />
-        </div>
+      <div className={styles.toolbar}>
+        <SoundControl
+          enabled={enabled}
+          onEnabledChange={setEnabled}
+          pack={pack}
+          onPackChange={setPack}
+        />
+      </div>
+
+      <div
+        className={styles.stage}
+        style={{ borderRadius: `${values.containerRadius}px` }}
+        ref={stageRef}
+      >
+        {PYRAMID.map((_, index) => (
+          <div
+            key={index}
+            className={styles.node}
+            ref={(el) => {
+              nodeElRefs.current[index] = el;
+            }}
+            aria-hidden="true"
+          />
+        ))}
       </div>
 
       <div className={styles.controls}>

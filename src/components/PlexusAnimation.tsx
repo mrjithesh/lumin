@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createUISFX, type UISFXPlayer } from "uisfx";
+import SoundControl from "./SoundControl";
 import styles from "./PlexusAnimation.module.css";
+import { useUISFXPlayer } from "@/lib/useUISFXPlayer";
 
 const MIN_NODES = 20;
 const MAX_NODES = 160;
@@ -29,20 +30,6 @@ const EASE = 0.08;
 // influence radius doesn't rapidly retrigger the activation sound.
 const ACTIVATE_BRIGHTNESS = 0.55;
 const DEACTIVATE_BRIGHTNESS = 0.4;
-
-const SOUND_STORAGE_KEY = "lumin-plexus-sound";
-
-function readPersistedSoundEnabled(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    const raw = window.localStorage.getItem(SOUND_STORAGE_KEY);
-    if (!raw) return true;
-    const parsed = JSON.parse(raw) as { enabled?: boolean };
-    return typeof parsed.enabled === "boolean" ? parsed.enabled : true;
-  } catch {
-    return true;
-  }
-}
 
 type PlexusNode = {
   x: number;
@@ -76,14 +63,14 @@ export default function PlexusAnimation() {
   const reducedMotionRef = useRef(false);
 
   const glowEnabledRef = useRef(true);
-  const soundEnabledRef = useRef(true);
-  const playerRef = useRef<UISFXPlayer | null>(null);
 
   const [nodeCount, setNodeCount] = useState(DEFAULT_NODES);
   const [brightness, setBrightness] = useState(DEFAULT_BRIGHTNESS);
   const [nodeSize, setNodeSize] = useState(DEFAULT_NODE_SIZE);
   const [glowEnabled, setGlowEnabled] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(readPersistedSoundEnabled);
+
+  const { playerRef, pack, setPack, enabled: soundEnabled, setEnabled: setSoundEnabled } =
+    useUISFXPlayer();
 
   useEffect(() => {
     brightnessRef.current = brightness;
@@ -96,27 +83,6 @@ export default function PlexusAnimation() {
   useEffect(() => {
     glowEnabledRef.current = glowEnabled;
   }, [glowEnabled]);
-
-  useEffect(() => {
-    soundEnabledRef.current = soundEnabled;
-  }, [soundEnabled]);
-
-  // Mechanical-pack player for node activation clicks. Created once; its own
-  // enabled/volume/pack preferences persist in localStorage.
-  useEffect(() => {
-    const player = createUISFX({
-      pack: "mechanical",
-      volume: 0.5,
-      enabled: readPersistedSoundEnabled(),
-      preferences: { key: SOUND_STORAGE_KEY },
-    });
-    playerRef.current = player;
-
-    return () => {
-      void player.destroy();
-      playerRef.current = null;
-    };
-  }, []);
 
   // Canvas setup, resize/pointer listeners, and the draw loop — created once.
   useEffect(() => {
@@ -202,9 +168,7 @@ export default function PlexusAnimation() {
 
         if (!node.active && node.brightness > ACTIVATE_BRIGHTNESS) {
           node.active = true;
-          if (soundEnabledRef.current) {
-            playerRef.current?.play("toggle-on");
-          }
+          playerRef.current?.play("toggle-on");
         } else if (node.active && node.brightness < DEACTIVATE_BRIGHTNESS) {
           node.active = false;
         }
@@ -272,7 +236,7 @@ export default function PlexusAnimation() {
       canvas.removeEventListener("pointerdown", handlePointerDown);
       motionQuery.removeEventListener("change", handleMotionChange);
     };
-  }, []);
+  }, [playerRef]);
 
   // Regenerate the node field whenever the requested count changes.
   useEffect(() => {
@@ -385,25 +349,12 @@ export default function PlexusAnimation() {
               <span className={styles.toggleTrack} aria-hidden="true" />
             </label>
           </div>
-          <div className={styles.checkboxRow}>
-            <span id="plexus-sound-label" className={styles.sliderLabel}>
-              Sound
-            </span>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                role="switch"
-                className={styles.toggleInput}
-                checked={soundEnabled}
-                onChange={(e) => {
-                  setSoundEnabled(e.target.checked);
-                  playerRef.current?.setEnabled(e.target.checked);
-                }}
-                aria-labelledby="plexus-sound-label"
-              />
-              <span className={styles.toggleTrack} aria-hidden="true" />
-            </label>
-          </div>
+          <SoundControl
+            enabled={soundEnabled}
+            onEnabledChange={setSoundEnabled}
+            pack={pack}
+            onPackChange={setPack}
+          />
         </fieldset>
       </div>
     </div>

@@ -15,13 +15,16 @@
   max-width: 40rem;
 }
 
+/* Sized the same way across every tab so the demo area stays consistent
+   as the viewport resizes (mobile/tablet/desktop). */
 .stage {
   width: 100%;
-  aspect-ratio: 16 / 9;
-  min-height: 320px;
+  aspect-ratio: 16 / 10;
+  min-height: clamp(240px, 46vw, 420px);
+  max-height: 460px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -143,6 +146,16 @@
   color: var(--text-secondary);
   width: 90px;
   flex-shrink: 0;
+}
+
+@media (max-width: 380px) {
+  .sliderLabel {
+    width: 60px;
+  }
+
+  .sliderValue {
+    width: 32px;
+  }
 }
 
 .slider {

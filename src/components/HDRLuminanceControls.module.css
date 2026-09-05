@@ -15,49 +15,32 @@
   max-width: 40rem;
 }
 
-/* Preview stage */
+/* Toolbar above the stage */
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Preview stage — sized the same way across every tab so the demo area
+   stays consistent as the viewport resizes (mobile/tablet/desktop). */
 .stage {
   width: 100%;
-  aspect-ratio: 2.5 / 1;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  aspect-ratio: 16 / 10;
+  min-height: clamp(240px, 46vw, 420px);
+  max-height: 460px;
   position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, #1c1c1e 0%, #0a0a0a 65%);
 }
 
-.container {
-  width: var(--container-size);
-  height: var(--container-size);
-  background: #000;
-  border-radius: var(--container-radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.dot {
-  width: var(--dot-size);
-  height: var(--dot-size);
+.node {
+  position: absolute;
   border-radius: 50%;
-  background: #fff;
-  transition: all 0.2s;
-}
-
-@media (dynamic-range: high) {
-  .dot.hdrActive {
-    background: color(display-p3 var(--p3-r) var(--p3-g) var(--p3-b));
-    box-shadow:
-      0 0 var(--glow-inner) var(--glow-inner-spread)
-        color(display-p3 var(--p3-r) var(--p3-g) var(--p3-b) / var(--glow-opacity)),
-      0 0 var(--glow-mid) var(--glow-mid-spread)
-        color(display-p3 var(--p3-r) var(--p3-g) var(--p3-b) / calc(var(--glow-opacity) * 0.5)),
-      0 0 var(--glow-outer) var(--glow-outer-spread)
-        color(display-p3 var(--p3-r) var(--p3-g) var(--p3-b) / calc(var(--glow-opacity) * 0.15));
-  }
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: rgb(179, 179, 179);
 }
 
 /* Controls */
@@ -82,6 +65,26 @@
 
 .controlGroup.fullWidth {
   grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  .controlGroup.fullWidth {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 380px) {
+  .sliderLabel {
+    width: 60px;
+  }
+
+  .sliderValue {
+    width: 44px;
+  }
 }
 
 .visuallyHidden {

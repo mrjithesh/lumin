@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import HDRLuminanceControls from "./HDRLuminanceControls";
+import LavaLamp from "./LavaLamp";
 import PlexusAnimation from "./PlexusAnimation";
 import styles from "./PrototypeTabs.module.css";
 
 const TABS = [
   { id: "hdr", label: "HDR Luminance" },
   { id: "plexus", label: "Plexus" },
+  { id: "lava", label: "Lava" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -70,7 +72,13 @@ export default function PrototypeTabs() {
         aria-labelledby={`tab-${active}`}
         tabIndex={0}
       >
-        {active === "hdr" ? <HDRLuminanceControls /> : <PlexusAnimation />}
+        {active === "hdr" ? (
+          <HDRLuminanceControls />
+        ) : active === "plexus" ? (
+          <PlexusAnimation />
+        ) : (
+          <LavaLamp />
+        )}
       </div>
     </main>
   );
