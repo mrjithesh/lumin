@@ -32,7 +32,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 16px;
-  background: radial-gradient(ellipse at center, #1c1c1e 0%, #0a0a0a 65%);
+  background: radial-gradient(ellipse at center, var(--stage-core) 0%, var(--stage-edge) 65%);
 }
 
 .node {
@@ -216,4 +216,18 @@
   color: var(--text-secondary);
   white-space: pre-wrap;
   overflow-x: auto;
+}
+
+/* Touch targets grow to a comfortable 44px on coarse pointers; fine-pointer
+   (mouse/trackpad) users keep the compact desktop density. Placed last so
+   it wins the cascade over the base .slider/.copyBtn rules above. */
+@media (pointer: coarse) {
+  .slider {
+    height: 44px;
+  }
+
+  .copyBtn {
+    min-height: 44px;
+    padding: 0.6em 1.1em;
+  }
 }

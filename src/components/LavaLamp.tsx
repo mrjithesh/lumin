@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import SoundControl from "./SoundControl";
 import styles from "./LavaLamp.module.css";
 import { clamp01, grayFill, hdrBoxShadow, lerp } from "@/lib/hdrGlow";
@@ -23,12 +23,37 @@ type Blob = {
   heatRate: number;
   riseSpeed: number;
   sinkSpeed: number;
-  coolDuration: number;
+  coolJitter: number;
   coolElapsed: number;
 };
 
-const BLOB_COUNT = 7;
-const HEAT_ZONE_FRACTION = 0.24;
+type FieldKey = "blobCount" | "heatZone" | "coolTime";
+
+const initialValues: Record<FieldKey, number> = {
+  blobCount: 7,
+  heatZone: 0.24,
+  coolTime: 3,
+};
+
+const fields: {
+  key: FieldKey;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  unit: "count" | "percent" | "seconds";
+}[] = [
+  { key: "blobCount", label: "Blobs", min: 4, max: 12, step: 1, unit: "count" },
+  { key: "heatZone", label: "Heat zone", min: 0.12, max: 0.4, step: 0.02, unit: "percent" },
+  { key: "coolTime", label: "Cool time", min: 1.5, max: 6, step: 0.5, unit: "seconds" },
+];
+
+function formatValue(unit: (typeof fields)[number]["unit"], value: number) {
+  if (unit === "percent") return `${Math.round(value * 100)}%`;
+  if (unit === "seconds") return `${value.toFixed(1)}s`;
+  return `${value}`;
+}
+
 const MAX_DT = 0.05;
 
 // Fixed HDR glow recipe for the blobs — the P3 luminance look shared with
@@ -39,8 +64,8 @@ const GLOW_MID = 24;
 const GLOW_OUTER = 48;
 const GLOW_P3 = { r: 1, g: 1, b: 1 };
 
-function createBlobs(width: number, height: number): Blob[] {
-  return Array.from({ length: BLOB_COUNT }, (_, i) => {
+function createBlobs(width: number, height: number, count: number): Blob[] {
+  return Array.from({ length: count }, (_, i) => {
     const size = width * (0.28 + Math.random() * 0.2);
     const restY = height - size * (0.35 + Math.random() * 0.2);
     return {
@@ -52,19 +77,21 @@ function createBlobs(width: number, height: number): Blob[] {
       size,
       temp: 0,
       state: "idle",
-      wobblePhase: (i / BLOB_COUNT) * Math.PI * 2,
+      wobblePhase: (i / count) * Math.PI * 2,
       wobbleSpeed: 0.4 + Math.random() * 0.4,
       wobbleAmp: width * (0.06 + Math.random() * 0.06),
       heatRate: 0.35 + Math.random() * 0.25,
       riseSpeed: height * (0.16 + Math.random() * 0.08),
       sinkSpeed: height * (0.1 + Math.random() * 0.05),
-      coolDuration: 2.5 + Math.random() * 2,
+      coolJitter: Math.random() * 1.5,
       coolElapsed: 0,
     };
   });
 }
 
 export default function LavaLamp() {
+  const [values, setValues] = useState(initialValues);
+
   const glassRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const heatBaseRef = useRef<HTMLDivElement>(null);
@@ -75,8 +102,14 @@ export default function LavaLamp() {
   const reducedMotionRef = useRef(false);
   const hdrSupportedRef = useRef(false);
   const heatBaseOpacityRef = useRef(0.35);
+  const valuesRef = useRef(values);
+  const blobCountRef = useRef(values.blobCount);
 
   const { playerRef, pack, setPack, enabled, setEnabled } = useUISFXPlayer();
+
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
 
   useEffect(() => {
     const glass = glassRef.current;
@@ -96,7 +129,7 @@ export default function LavaLamp() {
     function resize() {
       const rect = glass!.getBoundingClientRect();
       stageSizeRef.current = { width: rect.width, height: rect.height };
-      blobsRef.current = createBlobs(rect.width, rect.height);
+      blobsRef.current = createBlobs(rect.width, rect.height, blobCountRef.current);
     }
     resize();
 
@@ -129,10 +162,11 @@ export default function LavaLamp() {
       const dt = Math.min(MAX_DT, (now - lastTime) / 1000);
       lastTime = now;
 
+      const v = valuesRef.current;
       const { height } = stageSizeRef.current;
       const reduced = reducedMotionRef.current;
       const pointer = reduced ? null : pointerRef.current;
-      const inHeatZone = !!pointer && pointer.y > height * (1 - HEAT_ZONE_FRACTION);
+      const inHeatZone = !!pointer && pointer.y > height * (1 - v.heatZone);
 
       const heatBase = heatBaseRef.current;
       if (heatBase) {
@@ -185,7 +219,8 @@ export default function LavaLamp() {
               blob.x =
                 blob.baseX + Math.sin(blob.wobblePhase) * blob.wobbleAmp * 0.7;
               blob.coolElapsed += dt;
-              const coolT = clamp01(blob.coolElapsed / blob.coolDuration);
+              const coolDuration = v.coolTime + blob.coolJitter;
+              const coolT = clamp01(blob.coolElapsed / coolDuration);
               blob.temp = 1 - coolT;
               if (coolT >= 1) {
                 blob.state = "sinking";
@@ -246,6 +281,19 @@ export default function LavaLamp() {
     };
   }, [playerRef]);
 
+  // Regenerate the blob field whenever the requested count changes.
+  useEffect(() => {
+    blobCountRef.current = values.blobCount;
+    const { width, height } = stageSizeRef.current;
+    if (width && height) {
+      blobsRef.current = createBlobs(width, height, values.blobCount);
+    }
+  }, [values.blobCount]);
+
+  function setField(key: FieldKey, raw: string) {
+    setValues((prev) => ({ ...prev, [key]: parseFloat(raw) }));
+  }
+
   return (
     <div className={styles.panel}>
       <h2 className={styles.title}>Lava</h2>
@@ -280,7 +328,7 @@ export default function LavaLamp() {
         <div className={styles.glass} ref={glassRef}>
           <div className={styles.heatBase} ref={heatBaseRef} aria-hidden="true" />
           <div className={styles.field} ref={fieldRef} aria-hidden="true">
-            {Array.from({ length: BLOB_COUNT }, (_, index) => (
+            {Array.from({ length: values.blobCount }, (_, index) => (
               <div
                 key={index}
                 className={styles.blob}
@@ -292,6 +340,40 @@ export default function LavaLamp() {
           </div>
           <div className={styles.glassHighlight} aria-hidden="true" />
         </div>
+      </div>
+
+      <div className={styles.controls}>
+        <fieldset className={styles.controlGroup}>
+          <legend className={styles.visuallyHidden}>Lamp</legend>
+          <div className={styles.groupLabel} aria-hidden="true">
+            Lamp
+          </div>
+          {fields.map((field) => (
+            <div className={styles.sliderRow} key={field.key}>
+              <label htmlFor={field.key} className={styles.sliderLabel}>
+                {field.label}
+              </label>
+              <input
+                type="range"
+                className={styles.slider}
+                id={field.key}
+                min={field.min}
+                max={field.max}
+                step={field.step}
+                value={values[field.key]}
+                onChange={(e) => setField(field.key, e.target.value)}
+                aria-describedby={`${field.key}-val`}
+              />
+              <output
+                htmlFor={field.key}
+                id={`${field.key}-val`}
+                className={styles.sliderValue}
+              >
+                {formatValue(field.unit, values[field.key])}
+              </output>
+            </div>
+          ))}
+        </fieldset>
       </div>
     </div>
   );

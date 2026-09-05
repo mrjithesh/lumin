@@ -10,6 +10,12 @@
   --text-secondary: #a8a8a8;
   --text-dim: #8a8a8a;
   --focus-ring: #5b9dff;
+
+  /* Shared radial-gradient stops for the prototype stages (HDR, Plexus,
+     Lava) — each stage picks its own gradient shape/position but reuses
+     these two color stops so the three demo backdrops stay in sync. */
+  --stage-core: #1c1c1e;
+  --stage-edge: #0a0a0a;
 }
 
 html {

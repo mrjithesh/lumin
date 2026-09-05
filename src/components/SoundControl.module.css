@@ -80,3 +80,35 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* Touch targets grow to a comfortable 44px on coarse pointers; fine-pointer
+   (mouse/trackpad) users keep the compact desktop density. The switch's
+   visual pill grows with it (inset 9px top/bottom) rather than leaving a
+   large invisible hit area around a small track. */
+@media (pointer: coarse) {
+  .select {
+    min-height: 44px;
+    padding: 0.6em 0.7em;
+  }
+
+  .toggle {
+    width: 52px;
+    height: 44px;
+  }
+
+  .toggleTrack {
+    top: 9px;
+    bottom: 9px;
+  }
+
+  .toggleTrack::before {
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .toggleInput:checked + .toggleTrack::before {
+    transform: translateX(26px);
+  }
+}

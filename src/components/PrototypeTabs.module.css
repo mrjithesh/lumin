@@ -57,3 +57,12 @@
     gap: 1rem;
   }
 }
+
+/* Touch targets grow to a comfortable 44px on coarse pointers; fine-pointer
+   (mouse/trackpad) users keep the compact desktop density. */
+@media (pointer: coarse) {
+  .tab {
+    min-height: 44px;
+    padding: 0.7rem 0.5rem;
+  }
+}

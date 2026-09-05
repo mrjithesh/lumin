@@ -22,7 +22,7 @@
   aspect-ratio: 16 / 10;
   min-height: clamp(240px, 46vw, 420px);
   max-height: 460px;
-  background: var(--bg);
+  background: radial-gradient(ellipse at center, var(--stage-core) 0%, var(--stage-edge) 65%);
   border: 1px solid var(--border);
   border-radius: 16px;
   overflow: hidden;
@@ -205,4 +205,36 @@
   width: 40px;
   text-align: right;
   flex-shrink: 0;
+}
+
+/* Touch targets grow to a comfortable 44px on coarse pointers; fine-pointer
+   (mouse/trackpad) users keep the compact desktop density. The switch's
+   visual pill grows with it (inset 9px top/bottom) rather than leaving a
+   large invisible hit area around a small track. Placed last so it wins
+   the cascade over the base rules above. */
+@media (pointer: coarse) {
+  .slider {
+    height: 44px;
+  }
+
+  .toggle {
+    width: 52px;
+    height: 44px;
+  }
+
+  .toggleTrack {
+    top: 9px;
+    bottom: 9px;
+  }
+
+  .toggleTrack::before {
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .toggleInput:checked + .toggleTrack::before {
+    transform: translateX(26px);
+  }
 }

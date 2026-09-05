@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude Code: local-only settings and installed tool payloads (re-fetch with
+# `npx impeccable install` rather than committing the vendored binary/scripts)
+.claude/settings.local.json
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
