@@ -51,6 +51,10 @@
      stops the browser from re-checking layout/paint dependencies against
      the rest of the page for that work. */
   contain: layout paint;
+  /* This element reads pointermove/pointerdown itself; without this, touch
+     browsers intercept the drag as a page-scroll/zoom gesture instead of
+     handing it to our own pointer handlers. */
+  touch-action: none;
 }
 
 .heatBase {

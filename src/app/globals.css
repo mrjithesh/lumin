@@ -35,6 +35,15 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* The prototypes are driven entirely by pointer gestures (drag-to-heat,
+     drag-to-rain, hover-glow); text selection and the iOS copy/lookup
+     callout only get in the way of those gestures on touch devices. */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {

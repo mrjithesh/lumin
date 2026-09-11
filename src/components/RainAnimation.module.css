@@ -32,6 +32,10 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: radial-gradient(ellipse at center, var(--stage-core) 0%, var(--stage-edge) 65%);
+  /* This element reads pointermove/pointerdown itself; without this, touch
+     browsers intercept the drag as a page-scroll/zoom gesture instead of
+     handing it to our own pointer handlers. */
+  touch-action: none;
 }
 
 /* Follows the drag point — reads as the rain cloud hanging directly
