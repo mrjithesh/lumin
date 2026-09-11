@@ -174,60 +174,11 @@
   flex-shrink: 0;
 }
 
-/* CSS output */
-.output {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.25rem 1.5rem;
-}
-
-.outputHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.outputHeader h2 {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.65rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.copyBtn {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.7rem;
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  padding: 0.4em 0.9em;
-  border-radius: 4px;
-  cursor: pointer;
-  min-height: 24px;
-}
-
-.codeBlock {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.7rem;
-  line-height: 1.7;
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  overflow-x: auto;
-}
-
 /* Touch targets grow to a comfortable 44px on coarse pointers; fine-pointer
    (mouse/trackpad) users keep the compact desktop density. Placed last so
-   it wins the cascade over the base .slider/.copyBtn rules above. */
+   it wins the cascade over the base .slider rule above. */
 @media (pointer: coarse) {
   .slider {
     height: 44px;
-  }
-
-  .copyBtn {
-    min-height: 44px;
-    padding: 0.6em 1.1em;
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SoundControl from "./SoundControl";
 import styles from "./HDRLuminanceControls.module.css";
 import { clamp01, grayFill, hdrBoxShadow } from "@/lib/hdrGlow";
@@ -79,29 +79,6 @@ function formatValue(unit: FieldConfig["unit"], value: number) {
   return unit === "ratio" ? value.toFixed(2) : `${value}px`;
 }
 
-function buildCss(v: Record<FieldKey, number>) {
-  const r = v.p3r.toFixed(2);
-  const g = v.p3g.toFixed(2);
-  const b = v.p3b.toFixed(2);
-  const o = v.glowOpacity.toFixed(2);
-  const midOpacity = (v.glowOpacity * 0.5).toFixed(2);
-  const outerOpacity = (v.glowOpacity * 0.15).toFixed(2);
-  const innerSpread = (v.glowInner * 0.25).toFixed(1);
-  const midSpread = (v.glowMid * 0.33).toFixed(1);
-  const outerSpread = (v.glowOuter * 0.33).toFixed(1);
-
-  return `.dot { width: ${v.dotSize}px; height: ${v.dotSize}px; border-radius: 50%; background: #fff; }
-@media (dynamic-range: high) {
-  .dot {
-    background: color(display-p3 ${r} ${g} ${b});
-    box-shadow:
-      0 0 ${v.glowInner}px ${innerSpread}px color(display-p3 ${r} ${g} ${b} / ${o}),
-      0 0 ${v.glowMid}px ${midSpread}px color(display-p3 ${r} ${g} ${b} / ${midOpacity}),
-      0 0 ${v.glowOuter}px ${outerSpread}px color(display-p3 ${r} ${g} ${b} / ${outerOpacity});
-  }
-}`;
-}
-
 // Pyramid layout: rows of 1, 2, 3, 4 nodes (top to bottom), each node
 // positioned in spacing-units relative to the pyramid's own center.
 const PYRAMID_ROWS = [1, 2, 3, 4];
@@ -121,9 +98,6 @@ const DEACTIVATE_T = 0.4;
 
 export default function HDRLuminanceControls() {
   const [values, setValues] = useState(initialValues);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
-    "idle",
-  );
 
   const stageRef = useRef<HTMLDivElement>(null);
   const nodeElRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -141,8 +115,6 @@ export default function HDRLuminanceControls() {
   const hdrSupportedRef = useRef(false);
 
   const { playerRef, pack, setPack, enabled, setEnabled } = useUISFXPlayer();
-
-  const generatedCss = useMemo(() => buildCss(values), [values]);
 
   useEffect(() => {
     valuesRef.current = values;
@@ -272,24 +244,13 @@ export default function HDRLuminanceControls() {
     setValues((prev) => ({ ...prev, [key]: parseFloat(raw) }));
   }
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(generatedCss);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    } finally {
-      setTimeout(() => setCopyState("idle"), 1500);
-    }
-  }
-
   return (
     <div className={styles.panel}>
       <h2 className={styles.title}>HDR Luminance Controls</h2>
       <p className={styles.subtitle}>
         Move the pointer across the grid — nearby nodes catch Display P3
         luminance and glow on HDR-capable screens. Tune the channels and
-        spread below, then copy the generated CSS.
+        spread below.
       </p>
 
       <div className={styles.toolbar}>
@@ -356,27 +317,6 @@ export default function HDRLuminanceControls() {
           </fieldset>
         ))}
       </div>
-
-      <section className={styles.output} aria-labelledby="css-output-heading">
-        <div className={styles.outputHeader}>
-          <h2 id="css-output-heading">Generated CSS</h2>
-          <button
-            type="button"
-            className={styles.copyBtn}
-            onClick={handleCopy}
-            aria-live="polite"
-          >
-            {copyState === "copied"
-              ? "Copied"
-              : copyState === "failed"
-                ? "Copy failed"
-                : "Copy"}
-          </button>
-        </div>
-        <pre className={styles.codeBlock}>
-          <code>{generatedCss}</code>
-        </pre>
-      </section>
     </div>
   );
 }

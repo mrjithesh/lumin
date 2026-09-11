@@ -65,8 +65,9 @@ const GLOW_OUTER = 48;
 const GLOW_P3 = { r: 1, g: 1, b: 1 };
 
 function createBlobs(width: number, height: number, count: number): Blob[] {
+  const scale = Math.min(width, height);
   return Array.from({ length: count }, (_, i) => {
-    const size = width * (0.28 + Math.random() * 0.2);
+    const size = scale * (0.22 + Math.random() * 0.16);
     const restY = height - size * (0.35 + Math.random() * 0.2);
     return {
       x: width / 2,

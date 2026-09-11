@@ -15,6 +15,11 @@
   max-width: 40rem;
 }
 
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* Sized the same way across every tab so the demo area stays consistent
    as the viewport resizes (mobile/tablet/desktop). */
 .stage {

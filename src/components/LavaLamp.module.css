@@ -27,8 +27,8 @@
 }
 
 /* Sized the same way across every tab so the demo area stays consistent
-   as the viewport resizes (mobile/tablet/desktop). The lamp glass sits
-   centered inside this shared box. */
+   as the viewport resizes (mobile/tablet/desktop). The lamp glass fills
+   this box edge-to-edge, same as Plexus's and Rain's canvases. */
 .stage {
   width: 100%;
   aspect-ratio: 16 / 10;
@@ -43,14 +43,8 @@
 
 .glass {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  height: 92%;
-  aspect-ratio: 3 / 5;
-  max-width: 70%;
+  inset: 0;
   overflow: hidden;
-  border-radius: 999px;
   background: radial-gradient(ellipse at 50% 100%, var(--stage-core) 0%, var(--stage-edge) 70%);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
   /* The goo filter's subtree repaints every animation frame; containment

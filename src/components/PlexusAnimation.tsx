@@ -254,6 +254,15 @@ export default function PlexusAnimation() {
         the rest fade into the dark.
       </p>
 
+      <div className={styles.toolbar}>
+        <SoundControl
+          enabled={soundEnabled}
+          onEnabledChange={setSoundEnabled}
+          pack={pack}
+          onPackChange={setPack}
+        />
+      </div>
+
       <div className={styles.stage}>
         <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
       </div>
@@ -349,12 +358,6 @@ export default function PlexusAnimation() {
               <span className={styles.toggleTrack} aria-hidden="true" />
             </label>
           </div>
-          <SoundControl
-            enabled={soundEnabled}
-            onEnabledChange={setSoundEnabled}
-            pack={pack}
-            onPackChange={setPack}
-          />
         </fieldset>
       </div>
     </div>
