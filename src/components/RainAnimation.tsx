@@ -8,24 +8,24 @@ import { useUISFXPlayer } from "@/lib/useUISFXPlayer";
 type Drop = {
   x: number;
   y: number;
-  vy: number;
-  length: number;
-  width: number;
-  alpha: number;
+  age: number;
+  duration: number;
+  maxSize: number;
 };
 
 type Splash = {
   x: number;
+  y: number;
   age: number;
   duration: number;
 };
 
-type FieldKey = "density" | "fallSpeed" | "dropLength";
+type FieldKey = "density" | "fallSpeed" | "dropSize";
 
 const initialValues: Record<FieldKey, number> = {
   density: 3,
   fallSpeed: 1,
-  dropLength: 28,
+  dropSize: 7,
 };
 
 const fields: {
@@ -38,7 +38,7 @@ const fields: {
 }[] = [
   { key: "density", label: "Density", min: 1, max: 8, step: 1, unit: "count" },
   { key: "fallSpeed", label: "Fall speed", min: 0.5, max: 3, step: 0.1, unit: "ratio" },
-  { key: "dropLength", label: "Drop length", min: 12, max: 60, step: 2, unit: "px" },
+  { key: "dropSize", label: "Drop size", min: 3, max: 14, step: 1, unit: "px" },
 ];
 
 function formatValue(unit: (typeof fields)[number]["unit"], value: number) {
@@ -47,10 +47,12 @@ function formatValue(unit: (typeof fields)[number]["unit"], value: number) {
   return `${value}`;
 }
 
-const DRAG_ZONE_FRACTION = 0.18;
-const MAX_DROPS = 240;
+// Drops scatter around the drag point within this radius, so rain reads as
+// a shower over the cursor rather than a single line of impacts.
+const SPAWN_SCATTER_RADIUS = 70;
+const MAX_DROPS = 260;
 const MAX_SPLASHES = 60;
-const SPLASH_DURATION = 0.4;
+const SPLASH_DURATION = 0.45;
 const MAX_DT = 0.05;
 
 function clamp01(x: number) {
@@ -62,14 +64,14 @@ export default function RainAnimation() {
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const dragZoneRef = useRef<HTMLDivElement>(null);
+  const spotlightRef = useRef<HTMLDivElement>(null);
   const dropsRef = useRef<Drop[]>([]);
   const splashesRef = useRef<Splash[]>([]);
   const sizeRef = useRef({ width: 0, height: 0 });
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const pointerDownRef = useRef(false);
   const spawnAccumulatorRef = useRef(0);
-  const dragZoneOpacityRef = useRef(0.12);
+  const spotlightOpacityRef = useRef(0);
   const reducedMotionRef = useRef(false);
   const hdrSupportedRef = useRef(false);
   const valuesRef = useRef(values);
@@ -152,34 +154,35 @@ export default function RainAnimation() {
 
       const reduced = reducedMotionRef.current;
       const pointer = reduced ? null : pointerRef.current;
-      const dragZoneHeight = height * DRAG_ZONE_FRACTION;
-      const dragging =
-        !reduced &&
-        pointerDownRef.current &&
-        !!pointer &&
-        pointer.y < dragZoneHeight;
+      const dragging = !reduced && pointerDownRef.current && !!pointer;
 
-      const dragZone = dragZoneRef.current;
-      if (dragZone) {
-        const target = dragging ? 0.9 : 0.12;
-        dragZoneOpacityRef.current +=
-          (target - dragZoneOpacityRef.current) * dt * 6;
-        dragZone.style.opacity = dragZoneOpacityRef.current.toFixed(3);
+      // A soft spotlight follows the drag point, reading as the rain cloud
+      // hanging directly overhead.
+      const spotlight = spotlightRef.current;
+      if (spotlight) {
+        const target = dragging ? 1 : 0;
+        spotlightOpacityRef.current +=
+          (target - spotlightOpacityRef.current) * dt * 6;
+        spotlight.style.opacity = spotlightOpacityRef.current.toFixed(3);
+        if (pointer) {
+          spotlight.style.transform = `translate(${pointer.x}px, ${pointer.y}px)`;
+        }
       }
 
-      // Spawn new drops while dragging inside the top zone.
+      // Spawn drops scattered around the drag point while pressed.
       if (dragging && pointer) {
         spawnAccumulatorRef.current += dt * v.density * 14;
         while (spawnAccumulatorRef.current >= 1) {
           spawnAccumulatorRef.current -= 1;
           if (dropsRef.current.length < MAX_DROPS) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = Math.random() * SPAWN_SCATTER_RADIUS;
             dropsRef.current.push({
-              x: pointer.x + (Math.random() - 0.5) * 24,
-              y: pointer.y,
-              vy: height * (0.35 + Math.random() * 0.25) * v.fallSpeed,
-              length: v.dropLength * (0.7 + Math.random() * 0.6),
-              width: 1.2 + Math.random() * 1.2,
-              alpha: 0.5 + Math.random() * 0.4,
+              x: pointer.x + Math.cos(angle) * radius,
+              y: pointer.y + Math.sin(angle) * radius,
+              age: 0,
+              duration: (0.5 + Math.random() * 0.4) / v.fallSpeed,
+              maxSize: v.dropSize * (0.6 + Math.random() * 0.6),
             });
           }
         }
@@ -187,19 +190,21 @@ export default function RainAnimation() {
         spawnAccumulatorRef.current = 0;
       }
 
-      const gravity = height * 0.9 * v.fallSpeed;
       const hdrOn = hdrSupportedRef.current;
 
+      // Each drop grows in place (accelerating, like it's approaching from
+      // directly overhead) instead of moving laterally, then hands off to a
+      // splash ring at full size — the top-down "falling toward you" read.
       dropsRef.current = dropsRef.current.filter((drop) => {
         if (!reduced) {
-          drop.vy += gravity * dt;
-          drop.y += drop.vy * dt;
+          drop.age += dt;
         }
-
-        if (drop.y - drop.length > height) {
+        const t = clamp01(drop.age / drop.duration);
+        if (t >= 1) {
           if (splashesRef.current.length < MAX_SPLASHES) {
             splashesRef.current.push({
               x: drop.x,
+              y: drop.y,
               age: 0,
               duration: SPLASH_DURATION,
             });
@@ -211,31 +216,38 @@ export default function RainAnimation() {
           return false;
         }
 
-        const gradient = ctx!.createLinearGradient(
-          drop.x,
-          drop.y - drop.length,
+        const eased = t * t;
+        const size = Math.max(0.4, drop.maxSize * eased);
+        const alpha = clamp01(t * 1.4);
+
+        const core = hdrOn
+          ? `color(display-p3 1 1 1 / ${alpha.toFixed(2)})`
+          : `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+        const gradient = ctx!.createRadialGradient(
           drop.x,
           drop.y,
+          0,
+          drop.x,
+          drop.y,
+          size,
         );
-        const color = hdrOn
-          ? `color(display-p3 1 1 1 / ${drop.alpha.toFixed(2)})`
-          : `rgba(255, 255, 255, ${drop.alpha.toFixed(2)})`;
-        gradient.addColorStop(0, hdrOn ? "color(display-p3 1 1 1 / 0)" : "rgba(255,255,255,0)");
-        gradient.addColorStop(1, color);
+        gradient.addColorStop(0, core);
+        gradient.addColorStop(
+          1,
+          hdrOn ? "color(display-p3 1 1 1 / 0)" : "rgba(255,255,255,0)",
+        );
 
-        ctx!.strokeStyle = gradient;
-        ctx!.lineWidth = drop.width;
-        ctx!.lineCap = "round";
-        if (hdrOn) {
-          ctx!.shadowColor = `color(display-p3 1 1 1 / ${(drop.alpha * 0.5).toFixed(2)})`;
-          ctx!.shadowBlur = 4;
+        if (hdrOn && t > 0.4) {
+          ctx!.shadowColor = `color(display-p3 1 1 1 / ${(alpha * 0.5).toFixed(2)})`;
+          ctx!.shadowBlur = 6 * eased;
         } else {
           ctx!.shadowBlur = 0;
         }
+
         ctx!.beginPath();
-        ctx!.moveTo(drop.x, drop.y - drop.length);
-        ctx!.lineTo(drop.x, drop.y);
-        ctx!.stroke();
+        ctx!.fillStyle = gradient;
+        ctx!.arc(drop.x, drop.y, size, 0, Math.PI * 2);
+        ctx!.fill();
 
         return true;
       });
@@ -246,10 +258,10 @@ export default function RainAnimation() {
         const t = clamp01(splash.age / splash.duration);
         if (t >= 1) return false;
 
-        const radius = 4 + t * 16;
-        const alpha = (1 - t) * 0.5;
+        const radius = 3 + t * 22;
+        const alpha = (1 - t) * 0.55;
         ctx!.beginPath();
-        ctx!.ellipse(splash.x, height - 1, radius, radius * 0.32, 0, 0, Math.PI * 2);
+        ctx!.arc(splash.x, splash.y, radius, 0, Math.PI * 2);
         ctx!.strokeStyle = hdrOn
           ? `color(display-p3 1 1 1 / ${alpha.toFixed(2)})`
           : `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
@@ -283,8 +295,9 @@ export default function RainAnimation() {
     <div className={styles.panel}>
       <h2 className={styles.title}>Rain</h2>
       <p className={styles.subtitle}>
-        Press and drag across the top of the glass — rain falls from wherever
-        you drag and splashes when it hits the bottom.
+        Seen from directly above — press and drag to hold a rain cloud over
+        the glass. Drops grow as they fall toward you and ripple where they
+        land.
       </p>
 
       <div className={styles.toolbar}>
@@ -297,7 +310,7 @@ export default function RainAnimation() {
       </div>
 
       <div className={styles.stage} ref={stageRef}>
-        <div className={styles.dragZone} ref={dragZoneRef} aria-hidden="true" />
+        <div className={styles.spotlight} ref={spotlightRef} aria-hidden="true" />
         <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
       </div>
 

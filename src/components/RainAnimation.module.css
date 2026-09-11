@@ -34,20 +34,26 @@
   background: radial-gradient(ellipse at center, var(--stage-core) 0%, var(--stage-edge) 65%);
 }
 
-.dragZone {
+/* Follows the drag point — reads as the rain cloud hanging directly
+   overhead in this top-down view. */
+.spotlight {
   position: absolute;
   left: 0;
-  right: 0;
   top: 0;
-  height: 22%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.3) 0%,
-    rgba(255, 255, 255, 0.1) 55%,
-    rgba(255, 255, 255, 0) 100%
+  width: 260px;
+  height: 260px;
+  margin-left: -130px;
+  margin-top: -130px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0) 75%
   );
-  opacity: 0.12;
+  opacity: 0;
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
 .canvas {
