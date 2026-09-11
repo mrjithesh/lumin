@@ -4,15 +4,24 @@ import { useRef, useState } from "react";
 import HDRLuminanceControls from "./HDRLuminanceControls";
 import LavaLamp from "./LavaLamp";
 import PlexusAnimation from "./PlexusAnimation";
+import RainAnimation from "./RainAnimation";
 import styles from "./PrototypeTabs.module.css";
 
 const TABS = [
   { id: "hdr", label: "HDR Luminance" },
   { id: "plexus", label: "Plexus" },
   { id: "lava", label: "Lava" },
+  { id: "rain", label: "Rain" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
+
+const PANELS: Record<TabId, React.ComponentType> = {
+  hdr: HDRLuminanceControls,
+  plexus: PlexusAnimation,
+  lava: LavaLamp,
+  rain: RainAnimation,
+};
 
 export default function PrototypeTabs() {
   const [active, setActive] = useState<TabId>("hdr");
@@ -72,13 +81,10 @@ export default function PrototypeTabs() {
         aria-labelledby={`tab-${active}`}
         tabIndex={0}
       >
-        {active === "hdr" ? (
-          <HDRLuminanceControls />
-        ) : active === "plexus" ? (
-          <PlexusAnimation />
-        ) : (
-          <LavaLamp />
-        )}
+        {(() => {
+          const Panel = PANELS[active];
+          return <Panel />;
+        })()}
       </div>
     </main>
   );
