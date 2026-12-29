@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Design Prototypes",
-    short_name: "Prototypes",
+    name: "Lumineo",
+    short_name: "Lumineo",
     description:
       "Interactive prototypes: tune Display P3 HDR glow CSS, and explore an interactive plexus node field.",
     start_url: "/",

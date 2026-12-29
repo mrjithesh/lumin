@@ -51,7 +51,7 @@ export default function PrototypeTabs() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>Design Prototypes</h1>
+      <h1 className={styles.title}>Lumineo</h1>
 
       <div role="tablist" aria-label="Prototype demos" className={styles.tablist}>
         {TABS.map((tab, index) => (

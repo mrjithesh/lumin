@@ -6,8 +6,8 @@ const siteUrl = "https://hdr-luminance.example.com";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Design Prototypes",
-    template: "%s · Design Prototypes",
+    default: "Lumineo",
+    template: "%s · Lumineo",
   },
   description:
     "Interactive prototypes: tune Display P3 HDR glow CSS, and explore an interactive plexus node field.",
@@ -15,16 +15,16 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "Design Prototypes",
+    title: "Lumineo",
     description:
       "Interactive prototypes: tune Display P3 HDR glow CSS, and explore an interactive plexus node field.",
     url: "/",
-    siteName: "Design Prototypes",
+    siteName: "Lumineo",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Design Prototypes",
+    title: "Lumineo",
     description:
       "Interactive prototypes: tune Display P3 HDR glow CSS, and explore an interactive plexus node field.",
   },
